@@ -1,12 +1,12 @@
-use crate::r#impl::storage::Storage;
+use crate::core::manager::Manager;
 
 pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
-    let storage = Storage::from_file(100)?;
-    let entries = storage.get_entries();
+    let (manager, _) = Manager::get_manager();
+    let entries = manager.list_history();
 
     for entry in entries.iter() {
         let display_content = if let Some(text_content) = entry.get_text_content() {
-            text_content.clone()
+            text_content
         } else {
             entry.get_binary_info()
         };

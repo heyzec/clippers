@@ -20,14 +20,14 @@ pub fn create_clipboard() -> Result<Box<dyn Clipboard>, Box<dyn std::error::Erro
     #[cfg(target_os = "linux")]
     {
         Ok(Box::new(
-            crate::r#impl::clipboard::linux::LinuxClipboard::new()?,
+            crate::core::clipboard::linux::LinuxClipboard::new()?,
         ))
     }
 
     #[cfg(target_os = "macos")]
     {
         Ok(Box::new(
-            crate::r#impl::clipboard::macos::NSPasteboard::new()?,
+            crate::core::clipboard::macos::NSPasteboard::new()?,
         ))
     }
 

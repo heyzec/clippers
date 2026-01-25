@@ -1,5 +1,4 @@
-use crate::r#impl::clipboard::create_clipboard;
-use crate::r#impl::storage::Storage;
+use crate::core::{clipboard::create_clipboard, manager::Manager};
 use std::io::{self, Read};
 
 pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
@@ -7,19 +6,25 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
     io::stdin().read_to_string(&mut input)?;
 
     // Extract ID, ignoring parts after '|'
-    let id_str = input.trim().split('|').next().unwrap_or("").trim();
+    let id_str = input.split('|').next().unwrap().trim();
 
-    let id: u64 = id_str
+    let id: u32 = id_str
         .parse()
-        .map_err(|_| format!("Invalid ID: '{}'", id_str))?;
+        .map_err(|e| format!("Invalid entry ID ({}): {}", id_str, e))?;
 
-    let storage = Storage::from_file(100)?;
-    let entry = storage
-        .get_entry_by_id(id)
-        .ok_or_else(|| format!("Entry with ID {} not found", id))?;
+    let (manager, _) = Manager::get_manager();
+    let entry = manager
+        .retrieve(id)
+        .ok_or_else(|| format!("Entry with ID {} not found in history", id))?;
+
+    let types = entry
+        .contents
+        .keys()
+        .map(|mime| (mime.clone(), entry.get_content(mime.clone())))
+        .collect();
 
     let mut clipboard = create_clipboard()?;
-    clipboard.set_types(&entry.types)?;
+    clipboard.set_types(&types)?;
 
     Ok(())
 }

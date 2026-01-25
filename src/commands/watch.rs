@@ -1,14 +1,14 @@
-use crate::r#impl::clipboard::create_clipboard;
-use crate::r#impl::storage::Storage;
-use std::collections::hash_map::HashMap;
+use crate::core::clipboard::create_clipboard;
+use crate::core::manager::Manager;
+use crate::core::entry::Entry;
 
 pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
     let mut clipboard = create_clipboard()?;
 
-    let mut storage = Storage::from_file(100).unwrap_or_else(|_| {
+    let (mut manager, created) = Manager::get_manager();
+    if created {
         println!("No existing clipboard history found, starting fresh.");
-        Storage::new(100)
-    });
+    }
 
     println!("Starting clipboard monitor...");
 
@@ -17,29 +17,28 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
         // Discard the first detection from initial clipboard
         let _ = clipboard.wait();
     }
-    {
-        loop {
-            clipboard.wait().map_err(|e| {
-                eprintln!("Error waiting for clipboard change: {}", e);
-                e
-            })?;
 
-            let types = clipboard.list_types();
+    loop {
+        clipboard.wait().map_err(|e| {
+            eprintln!("Error waiting for clipboard change: {}", e);
+            e
+        })?;
 
-            let mut type_content_map = HashMap::new();
-            for content_type in &types {
-                let content = clipboard
-                    .get_by_type(content_type)
-                    .expect("Failed to get content");
-                type_content_map.insert(content_type.clone(), content);
-            }
+        let types = clipboard.list_types();
 
-            if !type_content_map.is_empty() {
-                storage.add_entry(type_content_map);
-                println!("Stored clipboard entry with {} types", types.len());
-            } else {
-                println!("No valid content to store.");
-            }
+        let mut entry = Entry::new();
+        for content_type in &types {
+            let content = clipboard
+                .get_by_type(content_type)
+                .expect("Failed to get content");
+            entry.set_content(content_type, content);
         }
+
+        if entry.contents.is_empty() {
+            println!("No valid content to store.");
+            continue;
+        }
+        manager.notify(entry);
+        println!("Stored clipboard entry with {} types", types.len());
     }
 }

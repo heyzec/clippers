@@ -3,6 +3,8 @@
 use super::Clipboard;
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::thread;
+use std::time::Duration;
 use wayland_client::{
     backend::ObjectId,
     delegate_noop,
@@ -226,29 +228,29 @@ impl LinuxClipboard {
 
 impl Clipboard for LinuxClipboard {
     fn get_by_type(&mut self, content_type: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-        use nix::fcntl::OFlag;
-        use nix::unistd::pipe2;
+        use std::io::pipe;
         use std::io::Read;
-        use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd};
+        use std::os::fd::AsFd;
 
         let offer = match &self.state.current_selection {
             Some(offer) => offer,
             std::option::Option::None => return Err("No selection available".into()),
         };
 
-        let (read_fd, write_fd) = pipe2(OFlag::O_CLOEXEC)?;
-        let mut file = unsafe { std::fs::File::from_raw_fd(read_fd) };
-        let fd = unsafe { BorrowedFd::borrow_raw(write_fd.as_raw_fd()) };
+        // Follow example in https://github.com/Smithay/wayland-rs/issues/235
+        // https://sourcegraph.com/github.com/YaLTeR/wl-clipboard-rs/-/blob/src/paste.rs?L423-425
 
-        let content_type = content_type.to_string();
-        offer.receive(content_type, fd);
-        nix::unistd::close(write_fd)?;
+        // Create a pipe for content transfer
+        let (mut read_fd, write_fd) = pipe()?;
+
+        // Start the transfer
+        offer.receive(content_type.to_string(), write_fd.as_fd());
+        drop(write_fd); // will close the fd
 
         self.conn.roundtrip()?;
-        self.event_queue.dispatch_pending(&mut self.state)?;
 
         let mut buffer = Vec::new();
-        file.read_to_end(&mut buffer)?; // Read fd until EOF
+        read_fd.read_to_end(&mut buffer)?; // read fd until EOF
 
         Ok(buffer)
     }
