@@ -20,7 +20,12 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
     let types = entry
         .contents
         .keys()
-        .map(|mime| (mime.clone(), entry.get_content(mime.clone())))
+        .map(|mime| {
+            let content = entry
+                .get_content(mime.clone())
+                .expect(&format!("Missing content for MIME type: {}", mime));
+            (mime.clone(), content)
+        })
         .collect();
 
     let mut clipboard = create_clipboard()?;

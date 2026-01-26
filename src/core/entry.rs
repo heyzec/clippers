@@ -1,4 +1,6 @@
-use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::mem::discriminant;
+use std::{collections::HashMap, hash::DefaultHasher};
 
 use base64::{engine::general_purpose, Engine};
 use serde::{Deserialize, Serialize};
@@ -19,6 +21,19 @@ pub enum ContentRef {
     External(String), // content hash for lookup
 }
 
+impl Hash for ContentRef {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        // Hash the enum variant discriminant automatically
+        discriminant(self).hash(state);
+
+        match self {
+            ContentRef::Inline(s) | ContentRef::InlineBase64(s) | ContentRef::External(s) => {
+                s.hash(state);
+            }
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Entry {
     pub id: u32,
@@ -36,9 +51,22 @@ impl Entry {
         }
     }
 
-    pub fn get_content(&self, mime: String) -> Vec<u8> {
-        let content_ref = self.contents.get(&mime).unwrap();
-        let bytes = match content_ref {
+    pub fn hash(&self) -> u32 {
+        let mut items: Vec<_> = self.contents.iter().collect();
+        items.sort_by(|a, b| a.0.cmp(b.0)); // sort to ensure consistent key order
+
+        let mut hasher = DefaultHasher::new();
+        items.hash(&mut hasher);
+        hasher.finish() as u32
+    }
+
+    pub fn get_content(&self, mime: String) -> Option<Vec<u8>> {
+        let content_ref = self.contents.get(&mime);
+        if content_ref.is_none() {
+            return None;
+        }
+
+        let bytes = match content_ref.unwrap() {
             ContentRef::Inline(text) => <std::string::String as Clone>::clone(&text).into_bytes(),
             ContentRef::InlineBase64(encoded) => general_purpose::STANDARD
                 .decode(encoded)
@@ -48,7 +76,7 @@ impl Entry {
                 Err(_) => Vec::new(),
             },
         };
-        bytes
+        Some(bytes)
     }
 
     pub fn set_content(&mut self, mime: &str, content: Vec<u8>) -> () {
@@ -85,13 +113,21 @@ impl Entry {
         #[cfg(target_os = "macos")]
         let mime = "public.utf8-plain-text";
 
-        String::from_utf8(self.get_content(mime.to_string())).ok()
+        let bytes = self.get_content(mime.to_string());
+        if bytes.is_none() {
+            return None;
+        }
+        String::from_utf8(bytes.unwrap()).ok()
     }
 
     pub fn get_binary_info(&self) -> String {
         for (mime_type, _content) in &self.contents {
             let bytes = self.get_content(mime_type.clone());
+            if bytes.is_none() {
+                continue;
+            }
 
+            let bytes = bytes.unwrap();
             if mime_type == "public.utf8-plain-text" || bytes.len() == 0 {
                 continue;
             }

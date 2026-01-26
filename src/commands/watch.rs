@@ -38,7 +38,7 @@ pub fn execute() -> Result<(), Box<dyn std::error::Error>> {
             println!("No valid content to store.");
             continue;
         }
-        manager.notify(entry);
-        println!("Stored clipboard entry with {} types", types.len());
+        let entry = manager.notify(entry);
+        println!("Stored clipboard entry with {} types (id={}, hash={})", types.len(), entry.id, entry.hash());
     }
 }
