@@ -248,6 +248,9 @@ impl Clipboard for LinuxClipboard {
         drop(write_fd); // will close the fd
 
         self.conn.roundtrip()?;
+        thread::sleep(Duration::from_millis(100)); // this sleep is needed, but it is so hacky
+        self.conn.roundtrip()?;
+        self.event_queue.dispatch_pending(&mut self.state)?;
 
         let mut buffer = Vec::new();
         read_fd.read_to_end(&mut buffer)?; // read fd until EOF
