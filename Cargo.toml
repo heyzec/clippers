@@ -11,6 +11,7 @@ base64 = "0.21"
 sha2 = "0.10"
 hex = "0.4"
 imagesize = "0.14"
+fs2 = "0.4"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 wayland-client = "0.31"
