@@ -28,6 +28,10 @@ pub fn get_history_file_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
     Ok(get_clippers_dir()?.join("history.json"))
 }
 
+pub fn get_watch_lock_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    Ok(get_clippers_dir()?.join(".watch.lock"))
+}
+
 pub fn get_blobs_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
     use std::fs;
     let blobs_dir = get_clippers_dir()?.join("blobs");
